@@ -1,0 +1,1 @@
+Read docs/CURRENT_STATE.md, docs/CMS_DESIGN.md and docs/CMS_LAYOUT_COMPONENTS.md first. Preserve consent, assignment boundaries, message snapshots and audit history. Never send real messages during tests. Run npm test, npm run typecheck, npm run build and the local demo browser smoke test. Update the handoff with verified results.
