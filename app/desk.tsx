@@ -159,6 +159,8 @@ export default function Desk({ demo }: { demo: boolean }) {
     [notice, N] = useState(""),
     [draft, T] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const temporaryDemo = useRef<string | null>(null);
+  const [temporary, setTemporary] = useState(false);
   function open(m = "", i = "") {
     M(m);
     I(i);
@@ -167,11 +169,12 @@ export default function Desk({ demo }: { demo: boolean }) {
     T("");
   }
   function go(p: number, f = "All") {
-    history.pushState(
-      null,
-      "",
-      "?view=" + pages[p].toLowerCase() + "&filter=" + encodeURIComponent(f),
-    );
+    if (location.protocol !== "file:")
+      history.pushState(
+        null,
+        "",
+        "?view=" + pages[p].toLowerCase() + "&filter=" + encodeURIComponent(f),
+      );
     P(p);
     F(f);
     Q("");
@@ -186,10 +189,26 @@ export default function Desk({ demo }: { demo: boolean }) {
     try {
       let s: Store;
       if (demo) {
-        s = JSON.parse(localStorage.getItem(key) || "null") || sample();
+        let saved = temporaryDemo.current;
+        if (saved === null) {
+          try {
+            saved = localStorage.getItem(key);
+          } catch {
+            setTemporary(true);
+          }
+        }
+        s = JSON.parse(saved || "null") || sample();
         if (x.action) change(s, "gift", x);
         tick(s);
-        localStorage.setItem(key, JSON.stringify(s));
+        const serialized = JSON.stringify(s);
+        try {
+          localStorage.setItem(key, serialized);
+          temporaryDemo.current = null;
+          setTemporary(false);
+        } catch {
+          temporaryDemo.current = serialized;
+          setTemporary(true);
+        }
       } else {
         if (!auth) throw Error("Supabase configuration required");
         const {
@@ -278,7 +297,7 @@ export default function Desk({ demo }: { demo: boolean }) {
     };
   }, []);
   useEffect(() => {
-    if (!data) return;
+    if (!data || location.protocol === "file:") return;
     const url = new URL(location.href);
     for (const [k, v] of Object.entries({
       view: pages[page].toLowerCase(),
@@ -474,6 +493,7 @@ export default function Desk({ demo }: { demo: boolean }) {
           <small>
             {r.name}
             {b ? " · " + b.destination : ""}
+            {!due(r) && live(r) && " · " + dt(r.due).toFormat("d LLL, HH:mm")}
           </small>
         </span>
         <span
@@ -568,27 +588,39 @@ export default function Desk({ demo }: { demo: boolean }) {
   function action(next: string, hours = "") {
     if (busy) return;
     if (next === "Cancelled" && !confirm("Cancel this reminder?")) return;
-    run({ action: "reminder", id, status: a.status, next, hours }, (fresh) => {
-      if (next !== "Opened") return;
-      const r = get(fresh.reminders, id),
-        body = encodeURIComponent(r.snapshot);
-      open("Reminder", id);
-      if (demo) {
-        N("Demo only · Composer simulated");
-        return;
-      }
-      const url =
-        r.channel === "WhatsApp"
-          ? "https://wa.me/" + r.recipient.slice(1) + "?text=" + body
-          : r.channel === "SMS"
-            ? "sms:" +
-              r.recipient +
-              (/iPhone|iPad/.test(navigator.userAgent) ? "&" : "?") +
-              "body=" +
-              body
-            : "mailto:" + r.recipient + "?body=" + body;
-      location.assign(url);
-    });
+    const preview: Data =
+      next === "Opened"
+        ? {
+            expectedBody: render(s, a),
+            expectedChannel: a.channel,
+            expectedRecipient:
+              a.channel === "Email" ? client(a).email : client(a).phone,
+          }
+        : {};
+    run(
+      { action: "reminder", id, status: a.status, next, hours, ...preview },
+      (fresh) => {
+        if (next !== "Opened") return;
+        const r = get(fresh.reminders, id),
+          body = encodeURIComponent(r.snapshot);
+        open("Reminder", id);
+        if (demo) {
+          N("Demo only · Composer simulated");
+          return;
+        }
+        const url =
+          r.channel === "WhatsApp"
+            ? "https://wa.me/" + r.recipient.slice(1) + "?text=" + body
+            : r.channel === "SMS"
+              ? "sms:" +
+                r.recipient +
+                (/iPhone|iPad/.test(navigator.userAgent) ? "&" : "?") +
+                "body=" +
+                body
+              : "mailto:" + r.recipient + "?body=" + body;
+        location.assign(url);
+      },
+    );
   }
   function detail() {
     const c = client(a),
@@ -606,7 +638,7 @@ export default function Desk({ demo }: { demo: boolean }) {
         </p>
         <p>
           {a.channel} ·{" "}
-          {(!due(a) && a.recipient) ||
+          {((a.status === "Opened" || !live(a)) && a.recipient) ||
             (a.channel === "Email" ? c.email : c.phone)}{" "}
           · {a.delivery || a.status}
         </p>
@@ -621,11 +653,17 @@ export default function Desk({ demo }: { demo: boolean }) {
             Check consent, contact details and template fields.
           </p>
         )}
+        {a.status === "Opened" && a.snapshot && a.snapshot !== render(s, a) && (
+          <p role="alert">
+            The message changed after opening. Confirm only if the original was
+            sent. Choose Not sent to review the new text.
+          </p>
+        )}
         {valid && live(a) && (
           <button
             onClick={() =>
-              navigator.clipboard
-                .writeText(body)
+              Promise.resolve()
+                .then(() => navigator.clipboard.writeText(body))
                 .then(() => N("Copied"))
                 .catch(() => E("Select the text above to copy manually"))
             }
@@ -1047,6 +1085,11 @@ export default function Desk({ demo }: { demo: boolean }) {
           </button>
         </header>
         <div id="work">
+          {temporary && (
+            <p role="status">
+              Browser storage unavailable. Demo changes last only in this tab.
+            </p>
+          )}
           <div className="between heading">
             <div>
               <h1>{q ? "Search results" : pages[page]}</h1>
@@ -1303,10 +1346,30 @@ export default function Desk({ demo }: { demo: boolean }) {
                   {u.name} · {u.role}
                 </h3>
                 {demo ? (
-                  <p>
-                    Demo data is stored in this browser. Use fictional records
-                    only. Sending is simulated.
-                  </p>
+                  <>
+                    <p>
+                      {temporary
+                        ? "Changes last only until this tab closes."
+                        : "Demo data is stored in this browser."}{" "}
+                      Use fictional records only. Sending is simulated.
+                    </p>
+                    <button
+                      className="danger"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "Reset all demo changes in this browser and restore the sample records?",
+                          )
+                        ) {
+                          temporaryDemo.current = JSON.stringify(sample());
+                          go(0);
+                          run();
+                        }
+                      }}
+                    >
+                      Reset demo data
+                    </button>
+                  </>
                 ) : (
                   <button
                     onClick={async () => {

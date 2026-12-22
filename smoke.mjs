@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const browser = await chromium.launch({
@@ -13,6 +14,15 @@ try {
     if (m.type() === "error") console.log(m.text().slice(0, 100));
   });
   await p.emulateMedia({ reducedMotion: "reduce" });
+  if (process.env.OFFLINE) {
+    const html = readFileSync("Tourpochele-demo.html", "utf8");
+    await p.route("**/*", (route) =>
+      route.request().isNavigationRequest()
+        ? route.fulfill({ contentType: "text/html", body: html })
+        : route.abort(),
+    );
+    await p.context().setOffline(true);
+  }
   await p.goto("http://localhost:3000");
   await p.getByText("Today’s reminders").waitFor();
   const click = (name) =>

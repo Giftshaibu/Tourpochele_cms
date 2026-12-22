@@ -1,6 +1,8 @@
 # Tourpochele Operations Desk
 
-Private Next.js application for travel consultants. Run with Node 24 and npm.
+Staff-only Next.js application for travel consultants. Run with Node 24 and npm.
+
+Repository · [Giftshaibu/Tourpochele_cms](https://github.com/Giftshaibu/Tourpochele_cms)
 
 ## Try it locally
 
@@ -12,6 +14,10 @@ npm run dev
 Visit http://localhost:3000. With no database or Supabase configuration outside Vercel, the desk starts in demo mode. The browser stores synthetic records under `tourpochele-demo-1`. Clear that key to start over. Use fictional data only. Opening a composer is simulated and scheduled emails stay offline. The sample calendar is relative to the first visit.
 
 Try Clients → Add client, record consent, open the client and choose Add booking. Choose Confirmed and a departure more than seven days away. Save, then check Reminders and Calendar. Open a due reminder to preview the message, launch the composer, and record whether you sent it. In production, a composer launch records an attempt even if the device cannot open the link. Use Copy message or Not sent in that case.
+
+## Standalone demo
+
+Run `npm run build` followed by `npm run demo`. Open the generated Tourpochele-demo.html in a browser. The file embeds the UI, styles and fonts. Its security policy blocks network requests. The demo never opens external messaging apps. Use only synthetic records. Choose Account → Reset demo data to start over. When the browser disables storage, demo changes are temporary.
 
 ## Verify
 

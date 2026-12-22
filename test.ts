@@ -84,6 +84,9 @@ test("composer and confirmation are distinct, snooze resumes", () => {
       action: "reminder",
       next,
       hours: "1",
+      expectedBody: render(s, r),
+      expectedChannel: r.channel,
+      expectedRecipient: s.clients[0].phone,
     });
   act("Opened");
   assert.equal(r.status, "Opened");
@@ -170,4 +173,36 @@ test("worker retries with the same key and rechecks consent before submission", 
   assert.equal(s.email_outbox[0].status, "Accepted");
   assert.equal(await sendOne(s, mail, "test@example.invalid"), false);
   assert.deepEqual(keys, [s.email_outbox[0].id, s.email_outbox[0].id]);
+});
+test("a stale preview cannot open a different channel, message or recipient", () => {
+  const { s, input } = setup(),
+    r = s.reminders.find((r) => r.status === "Due")!,
+    c = s.clients[0];
+  const launch = {
+    action: "reminder",
+    id: r.id,
+    status: "Due",
+    next: "Opened",
+    expectedChannel: r.channel,
+    expectedRecipient: c.email,
+    expectedBody: render(s, r),
+  };
+  change(s, "gift", { ...input, id: s.bookings[0].id, destination: "Paris" });
+  assert.throws(() => change(s, "gift", launch), /changed/);
+  launch.expectedBody = render(s, r);
+  c.email = "new@example.invalid";
+  assert.throws(() => change(s, "gift", launch), /changed/);
+  assert.equal(s.message_attempts.length, 0);
+  change(s, "gift", { ...launch, expectedRecipient: c.email });
+  c.preferred = "SMS";
+  change(s, "gift", {
+    action: "reminder",
+    id: r.id,
+    status: "Opened",
+    next: "Due",
+  });
+  assert.equal(r.recipient, undefined);
+  assert.equal(r.channel, "SMS");
+  assert.equal(s.message_attempts[0].to, c.email);
+  assert.match(s.message_attempts[0].body, /Paris/);
 });

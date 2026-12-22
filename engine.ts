@@ -134,7 +134,17 @@ export function view(s: Store, u: Row) {
   return {
     ...s,
     clients,
-    profiles: u.role === "Admin" ? s.profiles : [u],
+    profiles:
+      u.role === "Admin"
+        ? s.profiles
+        : all
+          ? s.profiles.map(({ id, name, role, active }) => ({
+              id,
+              name,
+              role,
+              active,
+            }))
+          : [u],
     bookings: s.bookings.filter(allowed),
     reminders: s.reminders.filter(allowed),
     activity_events: s.activity_events.filter((r) => all || allowed(r)),
@@ -315,7 +325,11 @@ export function change(s: Store, user: string, raw: unknown) {
         if (c.archived) {
           r.status = "Cancelled";
           log(s, u, "Archived reminder", r);
-        } else if (old?.preferred !== c.preferred && r.status !== "Opened")
+        } else if (
+          r.rule &&
+          old?.preferred !== c.preferred &&
+          r.status !== "Opened"
+        )
           r.channel = c.preferred;
       }
       break;
@@ -428,11 +442,18 @@ export function change(s: Store, user: string, raw: unknown) {
       if (to === "Opened") {
         const data = prepare(s, r);
         check(
+          data.body.trim() === x.expectedBody &&
+            data.to === x.expectedRecipient &&
+            data.channel === x.expectedChannel,
+          "Contact or message changed. Close the reminder, refresh and review it again.",
+        );
+        check(
           data.channel !== "Email" ||
             !s.email_outbox.some((o) => o.reminder === id),
           "Email already queued",
         );
         r.snapshot = data.body;
+        r.openedBy = user;
         r.recipient = data.to;
         s.message_attempts.unshift({
           ...data,
@@ -442,6 +463,13 @@ export function change(s: Store, user: string, raw: unknown) {
           at: stamp(),
           status: to,
         });
+      }
+      if (r.status === "Opened" && (to === "Due" || to === "Snoozed")) {
+        // Preserve the previous attempt in message_attempts and refresh the active preview.
+        delete r.snapshot;
+        delete r.recipient;
+        delete r.openedBy;
+        if (r.rule) r.channel = get(s.clients, r.client).preferred;
       }
       if (to === "Snoozed") {
         check(+x.hours > 0 && +x.hours <= 720, "Choose snooze period");
