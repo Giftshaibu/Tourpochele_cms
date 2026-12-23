@@ -533,3 +533,29 @@ export function change(s: Store, user: string, raw: unknown) {
   }
   tick(s);
 }
+
+// Only provision a missing profile. An explicit deactivation or role change wins.
+export function resolveStaff(
+  s: Store,
+  user: { id: string; email?: string; email_confirmed_at?: string | null },
+  adminEmail?: string,
+): Row | undefined {
+  const existing = s.profiles.find((p) => p.id === user.id);
+  if (existing) return existing;
+  if (
+    !user.email_confirmed_at ||
+    !user.email ||
+    !adminEmail ||
+    user.email.toLowerCase() !== adminEmail.trim().toLowerCase()
+  )
+    return;
+  const profile = {
+    id: user.id,
+    name: user.email.split("@")[0],
+    role: "Admin",
+    active: "yes",
+  };
+  s.profiles.push(profile);
+  log(s, system, "Configured administrator activated", profile);
+  return profile;
+}

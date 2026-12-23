@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
 import { transaction, dispatch, event } from "../../../server";
-import { change, view, log, check } from "../../../engine";
+import { change, view, log, check, resolveStaff } from "../../../engine";
 export const maxDuration = 60;
 export async function POST(req: Request) {
   const env = process.env,
@@ -54,18 +54,7 @@ export async function POST(req: Request) {
     const x = await req.json();
     return Response.json(
       await transaction(async (s) => {
-        if (
-          !s.profiles.length &&
-          user.email_confirmed_at &&
-          user.email === env.ADMIN_EMAIL
-        )
-          s.profiles.push({
-            id: user.id,
-            name: user.email!.split("@")[0],
-            role: "Admin",
-            active: "yes",
-          });
-        const u = s.profiles.find((p) => p.id === user.id);
+        const u = resolveStaff(s, user, env.ADMIN_EMAIL);
         if (!u?.active)
           return { error: "Contact your administrator for access" };
         if (x.action === "invite") {

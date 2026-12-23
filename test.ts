@@ -206,3 +206,25 @@ test("a stale preview cannot open a different channel, message or recipient", ()
   assert.equal(s.message_attempts[0].to, c.email);
   assert.match(s.message_attempts[0].body, /Paris/);
 });
+
+import { resolveStaff } from "./engine";
+test("verified configured admin can join another admin without overriding existing staff", () => {
+  const s = initial();
+  const first = { id: "one", name: "First", role: "Admin", active: "yes" };
+  s.profiles.push(first);
+  const admin = "admin@example.invalid";
+  const user = { id: "two", email: admin };
+  assert.equal(resolveStaff(s, user, admin), undefined);
+  const verified = { ...user, email_confirmed_at: stamp() };
+  assert.equal(resolveStaff(s, verified, "other@example.invalid"), undefined);
+  assert.equal(resolveStaff(s, verified), undefined);
+  const second = resolveStaff(s, verified, admin)!;
+  assert.equal(second.role, "Admin");
+  assert.equal(s.profiles[0], first);
+  second.active = "";
+  second.role = "Agent";
+  assert.equal(resolveStaff(s, verified, admin)?.active, "");
+  assert.equal(second.role, "Agent");
+  assert.equal(s.profiles.length, 2);
+  assert.equal(s.activity_events.length, 1);
+});
