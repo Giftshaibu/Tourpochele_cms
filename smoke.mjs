@@ -33,6 +33,10 @@ try {
       .click();
   for (const width of [1440, 768, 390]) {
     await p.setViewportSize({ width, height: 900 });
+    const logo = p.locator(".wordmark:visible img").first();
+    await logo.evaluate((img) => img.decode());
+    assert.equal(await logo.evaluate((img) => img.naturalWidth), 250);
+    assert(await p.locator("link[rel=icon]").count());
     await p.screenshot({ path: "/tmp/" + width + ".png" });
     assert(
       await p.evaluate(

@@ -110,24 +110,86 @@ aside {
   overflow: auto;
 }
 .brand {
-  height: 108px;
-  padding-left: 12px;
-  color: white;
-  font-size: 21px;
-  gap: 12px;
-  line-height: 1.2;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 128px;
+  gap: 4px;
 }
-.brand svg {
-  width: 32px;
-  height: 32px;
-  color: var(--orange);
-  transform: rotate(8deg);
+.wordmark {
+  display: block;
+  width: 174px;
+  max-width: 100%;
+  overflow: hidden;
+  flex: none;
+}
+.wordmark img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .brand small {
   font: 500 12px "Inter Variable";
-  letter-spacing: 0.03em;
-  color: #b3b2ae;
-  margin-top: 5px;
+  letter-spacing: 0.04em;
+  color: #cccac6;
+}
+header .compact {
+  display: none;
+}
+.collapsed .brand .wordmark {
+  width: 32px;
+}
+.collapsed .brand img {
+  width: 148px;
+  max-width: none;
+}
+@media (max-width: 1220px) {
+  .brand .wordmark {
+    width: 32px;
+  }
+  .brand img {
+    width: 148px;
+    max-width: none;
+  }
+}
+@media (max-width: 760px) {
+  header .compact {
+    display: block;
+    width: 22px;
+    margin-right: 6px;
+  }
+  header .compact img {
+    width: 102px;
+    max-width: none;
+  }
+}
+.login form.panel {
+  width: min(420px, 92vw);
+  padding: clamp(24px, 5vw, 36px);
+}
+.login .wordmark {
+  margin: 0 auto 16px;
+  width: 190px;
+}
+.login h1 {
+  text-align: center;
+  font-size: 23px;
+  margin-bottom: 24px;
+}
+.login button {
+  width: 100%;
+  justify-content: center;
+}
+.login button[type="button"] {
+  margin-top: 6px;
+}
+.login label {
+  margin-top: 16px;
+}
+.login input {
+  margin-top: 8px;
+}
+.login .primary {
+  margin-top: 22px;
 }
 aside button {
   width: 100%;
@@ -172,7 +234,7 @@ nav small {
   height: 72px;
   margin-top: 10px;
 }
-.collapsed aside :is(span:not(.avatar), small, .brand div) {
+.collapsed aside :is(span:not(.avatar):not(.wordmark), small) {
   display: none;
 }
 .collapsed aside button,
@@ -592,7 +654,7 @@ blockquote,
   .desk {
     --side: 78px;
   }
-  aside :is(span:not(.avatar), small, .brand div) {
+  aside :is(span:not(.avatar):not(.wordmark), small) {
     display: none;
   }
   aside button,

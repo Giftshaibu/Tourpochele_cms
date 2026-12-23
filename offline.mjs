@@ -17,7 +17,14 @@ const { outputFiles } = await build({
   platform: "browser",
   jsx: "automatic",
 });
-const script = outputFiles[0].text.replace(/<\/script/gi, "<\\/script");
+const inlinePng = (path) =>
+  "data:image/png;base64," + readFileSync(path).toString("base64");
+const script = outputFiles[0].text
+  .replaceAll(
+    "/tour-pochele-logo.png",
+    inlinePng("public/tour-pochele-logo.png"),
+  )
+  .replace(/<\/script/gi, "<\\/script");
 const dir = ".next/static/css/";
 const style = readdirSync(dir)
   .filter((f) => f.endsWith(".css"))
@@ -35,5 +42,5 @@ if (!style || style.includes("/_next/"))
   throw Error("Run npm run build before exporting");
 writeFileSync(
   "Tourpochele-demo.html",
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><title>Tourpochele · Offline demo</title><style>${style}</style></head><body><div id="desk"></div><noscript>Open this demo in a browser with JavaScript enabled.</noscript><script>${script}</script></body></html>`,
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'"><link rel="icon" href="${inlinePng("app/icon.png")}"><title>Tourpochele · Offline demo</title><style>${style}</style></head><body><div id="desk"></div><noscript>Open this demo in a browser with JavaScript enabled.</noscript><script>${script}</script></body></html>`,
 );

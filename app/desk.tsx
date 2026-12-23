@@ -28,7 +28,6 @@ import {
   PanelLeft,
   LogOut,
   PlaneTakeoff,
-  Send,
   Check,
   CalendarClock,
   ChevronDown,
@@ -139,6 +138,19 @@ function Field({
     </label>
   );
 }
+function BrandLogo({ compact = false }: { compact?: boolean }) {
+  return (
+    <span className={compact ? "wordmark compact" : "wordmark"}>
+      <img
+        src="/tour-pochele-logo.png"
+        alt="Tour Pochele Travel Solutions"
+        width={250}
+        height={101}
+      />
+    </span>
+  );
+}
+
 export default function Desk({ demo }: { demo: boolean }) {
   const [data, set] = useState<Store>(),
     [user, setUser] = useState("gift"),
@@ -335,8 +347,8 @@ export default function Desk({ demo }: { demo: boolean }) {
             run();
           }}
         >
-          <Send color="#fe6601" />
-          <h2>Tourpochele</h2>Operations Desk
+          <BrandLogo />
+          <h1>Operations Desk</h1>
           {!demo && auth && (
             <>
               {login !== "Set password" && (
@@ -356,7 +368,7 @@ export default function Desk({ demo }: { demo: boolean }) {
               </button>
             </>
           )}
-          <p role="alert">{err}</p>
+          {err && <p role="alert">{err}</p>}
           {err && auth && (
             <button
               type="button"
@@ -1033,10 +1045,8 @@ export default function Desk({ demo }: { demo: boolean }) {
       </a>
       <aside>
         <div className="brand">
-          <Send fill="#fe6601" />
-          <div>
-            Tourpochele<small>Operations Desk</small>
-          </div>
+          <BrandLogo />
+          <small>Operations Desk</small>
         </div>
         <nav>{pages.slice(0, 7).map((_, i) => nav(i))}</nav>
         <div className="bottom">
@@ -1052,6 +1062,7 @@ export default function Desk({ demo }: { demo: boolean }) {
       </aside>
       <main>
         <header>
+          <BrandLogo compact />
           <button
             className="toggle"
             aria-label="Toggle sidebar"

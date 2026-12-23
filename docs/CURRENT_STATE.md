@@ -7,3 +7,5 @@ Implemented a local synthetic demo and server-backed mode. Supabase project tour
 Verified locally with strict TypeScript, nine passing tests including PGlite migration and simulated dispatch, Next production build, Chromium demo workflow, reduced motion, keyboard search and 390, 768 and 1440 px layouts. No real messages sent. Full accessibility, hosted auth, live Cron, actual SMS and WhatsApp device handoffs, signed delivery callbacks and backup restoration still need staging verification.
 
 Before launch disable public signup in Supabase Auth, verify the configured admin account and configure server secrets on the project serving the custom domain. Follow README.md without reapplying migrations to the provisioned project. Confirm sender, schedules, retention and staff before real use. Keep email paused until approved. Do not import demo records.
+
+The sign-in page and expanded navigation use the full Tour Pochele logo. Compact navigation uses the suitcase mark. The square PNG is the favicon. Verified the build, nine tests and browser checks at 390, 768 and 1440 pixels, including the offline demo.
