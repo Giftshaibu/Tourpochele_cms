@@ -196,6 +196,14 @@ export function prepare(s: Store, r: Row) {
     version: s.message_templates.find((t) => t.id === r.rule)?.version || "1",
   };
 }
+function selected(value: string) {
+  const list = [...new Set(value.split(",").filter(Boolean))];
+  check(
+    list.length && list.every((ch) => channels.includes(ch)),
+    "Select at least one valid channel",
+  );
+  return list;
+}
 export function reconcile(s: Store, u: Row, b: Row) {
   const c = get(s.clients, b.client),
     keep = new Set<string>();
@@ -208,27 +216,38 @@ export function reconcile(s: Store, u: Row, b: Row) {
     const due = new Date(
       Date.parse(anchor) + Number(rule.hours) * 3600000,
     ).toISOString();
-    const key = [b.id, rule.id, anchor, due].join("|");
-    keep.add(key);
-    if (
-      s.reminders.some((r) => r.key === key && r.status !== "Superseded") ||
-      Date.parse(due) < Date.now() - 60000 ||
-      (flight && Date.parse(anchor) <= Date.now())
-    )
-      continue;
-    const r = {
-      id: uid(),
-      key,
-      rule: rule.id,
-      name: rule.name,
-      client: c.id,
-      booking: b.id,
-      due,
-      channel: c.preferred,
-      status: "Scheduled",
-    };
-    s.reminders.push(r);
-    log(s, u, "Scheduled " + r.name, r);
+    const base = [b.id, rule.id, anchor, due].join("|");
+    for (const channel of rule.channels
+      ? selected(rule.channels)
+      : [c.preferred]) {
+      const existing = s.reminders.find(
+        (r) =>
+          r.status !== "Superseded" &&
+          r.channel === channel &&
+          (r.key === base || r.key?.startsWith(base + "|")),
+      );
+      const key = existing?.key || base + "|" + channel;
+      keep.add(key);
+      if (
+        s.reminders.some((r) => r.key === key && r.status !== "Superseded") ||
+        Date.parse(due) < Date.now() - 60000 ||
+        (flight && Date.parse(anchor) <= Date.now())
+      )
+        continue;
+      const r = {
+        id: uid(),
+        key,
+        rule: rule.id,
+        name: rule.name,
+        client: c.id,
+        booking: b.id,
+        due,
+        channel,
+        status: "Scheduled",
+      };
+      s.reminders.push(r);
+      log(s, u, "Scheduled " + r.name, r);
+    }
   }
   for (const r of s.reminders.filter(
     (r) => r.booking === b.id && live(r) && !keep.has(r.key),
@@ -327,6 +346,7 @@ export function change(s: Store, user: string, raw: unknown) {
           log(s, u, "Archived reminder", r);
         } else if (
           r.rule &&
+          !get(s.reminder_rules, r.rule).channels &&
           old?.preferred !== c.preferred &&
           r.status !== "Opened"
         )
@@ -409,20 +429,20 @@ export function change(s: Store, user: string, raw: unknown) {
           x.name &&
           x.body &&
           !/[{}]/.test(x.body) &&
-          channels.includes(x.channel) &&
           x.due &&
           dt(x.due).isValid,
         "Check reminder details",
       );
-      save("reminders", {
-        id: uid(),
-        client: c.id,
-        name: x.name,
-        body: x.body,
-        due: dt(x.due).toUTC().toISO()!,
-        channel: x.channel,
-        status: "Scheduled",
-      });
+      for (const channel of selected(x.channels ?? x.channel ?? ""))
+        save("reminders", {
+          id: uid(),
+          client: c.id,
+          name: x.name,
+          body: x.body,
+          due: dt(x.due).toUTC().toISO()!,
+          channel,
+          status: "Scheduled",
+        });
       break;
     }
     case "reminder": {
@@ -469,7 +489,8 @@ export function change(s: Store, user: string, raw: unknown) {
         delete r.snapshot;
         delete r.recipient;
         delete r.openedBy;
-        if (r.rule) r.channel = get(s.clients, r.client).preferred;
+        if (r.rule && !get(s.reminder_rules, r.rule).channels)
+          r.channel = get(s.clients, r.client).preferred;
       }
       if (to === "Snoozed") {
         check(+x.hours > 0 && +x.hours <= 720, "Choose snooze period");
@@ -493,6 +514,12 @@ export function change(s: Store, user: string, raw: unknown) {
         );
         Object.assign(rule, {
           hours: x.hours,
+          channels:
+            x.channels === undefined
+              ? rule.channels || ""
+              : x.channels
+                ? selected(x.channels).join(",")
+                : "",
           enabled: x.enabled || "",
           automatic: x.automatic || "",
         });

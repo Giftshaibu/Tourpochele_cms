@@ -143,25 +143,21 @@ test("migration runs in PostgreSQL and protects history and private records", as
   }
 });
 import { sendOne } from "./server";
-import { Resend } from "resend";
-test("worker retries with the same key and rechecks consent before submission", async () => {
+
+test("worker retries explicit temporary SMTP rejection with the same message ID and rechecks consent before submission", async () => {
   const { s } = setup();
   s.business_settings[0].automation = "yes";
   s.reminder_rules.forEach((r) => (r.automatic = "yes"));
   queue(s);
   const keys: string[] = [];
   const mail = {
-    emails: {
-      send: async (
-        body: { html: string },
-        opts: { idempotencyKey: string },
-      ) => {
-        assert.match(body.html, /Example/);
-        keys.push(opts.idempotencyKey);
-        return keys.length === 1 ? null : { data: { id: "test" } };
-      },
+    async sendMail(body: { html: string; messageId: string }) {
+      assert.match(body.html, /Example/);
+      keys.push(body.messageId);
+      if (keys.length === 1) throw { responseCode: 451 };
+      return { accepted: ["test@example.invalid"], messageId: body.messageId };
     },
-  } as unknown as Resend;
+  };
   const optedOut = structuredClone(s);
   optedOut.clients[0].optout = "yes";
   await sendOne(optedOut, mail, "test@example.invalid");
@@ -172,7 +168,8 @@ test("worker retries with the same key and rechecks consent before submission", 
   await sendOne(s, mail, "test@example.invalid");
   assert.equal(s.email_outbox[0].status, "Accepted");
   assert.equal(await sendOne(s, mail, "test@example.invalid"), false);
-  assert.deepEqual(keys, [s.email_outbox[0].id, s.email_outbox[0].id]);
+  assert.equal(keys.length, 2);
+  assert.equal(keys[0], keys[1]);
 });
 test("a stale preview cannot open a different channel, message or recipient", () => {
   const { s, input } = setup(),
@@ -227,4 +224,58 @@ test("verified configured admin can join another admin without overriding existi
   assert.equal(second.role, "Agent");
   assert.equal(s.profiles.length, 2);
   assert.equal(s.activity_events.length, 1);
+});
+test("custom reminders split once per selected channel and reject empty selections", () => {
+  const { s } = setup();
+  const x = {
+    action: "custom",
+    client: s.clients[0].id,
+    name: "Follow up",
+    body: "Hello",
+    due: "2032-01-01T12:00",
+  };
+  for (const channels of ["", "SMS,invalid"])
+    assert.throws(() => change(s, "gift", { ...x, channels }));
+  change(s, "gift", { ...x, channels: "Email,SMS,WhatsApp,SMS" });
+  const rows = s.reminders.filter((r) => r.name === x.name);
+  assert.deepEqual(rows.map((r) => r.channel).sort(), [
+    "Email",
+    "SMS",
+    "WhatsApp",
+  ]);
+  assert.throws(() =>
+    prepare(
+      s,
+      rows.find((r) => r.channel === "SMS")!,
+    ),
+  );
+});
+test("rules keep separate tasks, preserve consent and hold uncertain SMTP attempts", async () => {
+  const { s } = setup();
+  const rule = s.reminder_rules.find((r) => r.event === "Confirmed")!;
+  const x = {
+    action: "rule",
+    id: rule.id,
+    hours: "0",
+    enabled: "yes",
+    automatic: "yes",
+    channels: "SMS,Email,WhatsApp",
+  };
+  change(s, "gift", x);
+  change(s, "gift", x);
+  tick(s);
+  const rows = s.reminders.filter((r) => live(r) && r.rule === rule.id);
+  assert.equal(rows.length, 3);
+  s.business_settings[0].automation = "yes";
+  queue(s);
+  assert.equal(s.email_outbox.length, 1);
+  const mail = {
+    async sendMail() {
+      throw Error("socket closed");
+    },
+  };
+  await sendOne(s, mail, "test@example.invalid");
+  assert.equal(s.email_outbox[0].status, "Review");
+  assert.equal(await sendOne(s, mail, "test@example.invalid"), false);
+  assert.ok(rows.every((r) => r.status === "Due"));
 });

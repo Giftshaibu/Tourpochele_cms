@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { Resend } from "resend";
-import { transaction, dispatch, event } from "../../../server";
+
+import { transaction, dispatch } from "../../../server";
 import { change, view, log, check, resolveStaff } from "../../../engine";
 export const maxDuration = 60;
 export async function POST(req: Request) {
@@ -16,29 +16,6 @@ export async function POST(req: Request) {
         return fail("Forbidden", 403);
       await transaction(() => true);
       await dispatch();
-      return Response.json({ ok: true });
-    }
-    if (job === "webhook") {
-      if (!env.RESEND_WEBHOOK_SECRET) return fail("Disabled", 403);
-      const h = (k: string) => req.headers.get("svix-" + k) || "";
-      const e = new Resend(env.RESEND_API_KEY).webhooks.verify({
-        payload: await req.text(),
-        headers: {
-          id: h("id"),
-          timestamp: h("timestamp"),
-          signature: h("signature"),
-        },
-        webhookSecret: env.RESEND_WEBHOOK_SECRET,
-      });
-      if ("email_id" in e.data)
-        await transaction((s) =>
-          event(
-            s,
-            h("id"),
-            String((e.data as { email_id: string }).email_id),
-            e.type,
-          ),
-        );
       return Response.json({ ok: true });
     }
     if (!auth) return fail("Sign in required", 401);

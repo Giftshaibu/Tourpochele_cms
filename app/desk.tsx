@@ -731,6 +731,35 @@ export default function Desk({ demo }: { demo: boolean }) {
       </>
     );
   }
+  function channelPicker() {
+    return (
+      <fieldset>
+        <legend>Reminder channels</legend>
+        <small>
+          {modal === "Rule"
+            ? "Leave all unchecked to use each client’s preferred channel."
+            : "Select one or more channels. Each gets its own reminder."}
+        </small>
+        {channels.map((ch) => (
+          <label className="checkbox" key={ch}>
+            <input
+              type="checkbox"
+              name="channels"
+              value={ch}
+              defaultChecked={
+                modal === "Rule"
+                  ? a.channels?.split(",").includes(ch)
+                  : ch ===
+                    (s.clients.find((c) => c.id === id)?.preferred ||
+                      "WhatsApp")
+              }
+            />
+            {ch} {ch === "Email" && modal === "Rule" ? "" : " · manual"}
+          </label>
+        ))}
+      </fieldset>
+    );
+  }
   function editor() {
     return (
       <form
@@ -738,9 +767,10 @@ export default function Desk({ demo }: { demo: boolean }) {
         onSubmit={(e) => {
           e.preventDefault();
           if (busy) return;
-          const values = Object.fromEntries(
-            new FormData(e.currentTarget),
-          ) as Data;
+          const form = new FormData(e.currentTarget);
+          const values = Object.fromEntries(form) as Data;
+          if (modal === "Custom" || modal === "Rule")
+            values.channels = form.getAll("channels").join(",");
           if (
             values.archived &&
             !a.archived &&
@@ -861,7 +891,7 @@ export default function Desk({ demo }: { demo: boolean }) {
               true,
               now.toFormat(dateInput),
             )}
-            {field("channel", "Channel", "text", channels)}
+            {channelPicker()}
             {field("body", "Message", "area")}
           </>
         )}
@@ -874,6 +904,7 @@ export default function Desk({ demo }: { demo: boolean }) {
               "number",
             )}
             {field("enabled", "Enabled", "checkbox")}
+            {channelPicker()}
             {field("automatic", "Automate eligible email", "checkbox")}
           </>
         )}
@@ -1305,7 +1336,12 @@ export default function Desk({ demo }: { demo: boolean }) {
                       {s.reminder_rules.map((r) =>
                         row(
                           r.name,
-                          r.hours + "h from " + r.event,
+                          r.hours +
+                            "h from " +
+                            r.event +
+                            " · " +
+                            (r.channels?.split(",").join(", ") ||
+                              "Client preference"),
                           () => open("Rule", r.id),
                           null,
                           r.enabled ? "Enabled" : "Off",

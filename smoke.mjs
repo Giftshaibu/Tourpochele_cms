@@ -85,6 +85,19 @@ try {
       name,
     );
   }
+  await p
+    .getByRole("button", { name: /Enquiry follow-up/ })
+    .first()
+    .click();
+  const choices = p.locator("input[name=channels]");
+  assert.equal(await choices.count(), 3);
+  for (const input of await choices.all()) await input.check();
+  p.once("dialog", (dialog) => dialog.accept());
+  await click("Save");
+  await p
+    .getByText(/WhatsApp, SMS, Email/)
+    .first()
+    .waitFor();
   assert.deepEqual(errors, []);
   console.log("Browser checks passed");
 } finally {

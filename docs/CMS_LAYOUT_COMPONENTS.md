@@ -10,4 +10,4 @@ The owner selected Next.js App Router, Supabase and Vercel for a single reminder
 - Calendar supports month, week and day. Templates are versioned per event and shared across channels. Unknown variables block saving. Missing values block sending.
 - Settings manages business identity, the global email switch, team access and rule timing. Admins manage templates, team and rules. Managers handle all clients. Agents handle assigned clients. Activity records are append-only.
 
-The protected POST /api/desk handles staff commands and returns the authorised view. The cron and webhook jobs use separate authentication. See README for deployment and verification.
+The protected POST /api/desk handles staff commands and returns the authorised view. Cron uses a server-only bearer secret. Custom reminders use manual channels. Rules can schedule multiple channels or follow client preference. Only eligible rule email can run automatically via Nodemailer. See README for deployment and verification.
